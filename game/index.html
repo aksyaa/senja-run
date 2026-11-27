@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Senja Run — Golden Hour Courier</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1a0f2e; font-family: "Segoe UI", Verdana, sans-serif; }
+  #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #hud { position: fixed; inset: 0; pointer-events: none; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.9), 0 0 2px rgba(0,0,0,.8); }
+  .panel { position: absolute; background: rgba(10, 8, 30, .72); border: 1px solid rgba(255, 190, 90, .6);
+    border-radius: 10px; padding: 8px 12px; backdrop-filter: blur(2px); box-shadow: 0 2px 14px rgba(0,0,0,.45); }
+  #flight-data { top: 12px; left: 12px; min-width: 190px; }
+  #flight-data .big { font-size: 26px; font-weight: 700; line-height: 1.1; color: #ffe9b0; }
+  #flight-data .lbl { font-size: 10px; letter-spacing: 2px; color: #ffb35c; text-transform: uppercase; }
+  #flight-data .row { display: flex; justify-content: space-between; gap: 14px; }
+  #mission { top: 12px; right: 12px; text-align: right; min-width: 200px; }
+  #mission .big { font-size: 22px; font-weight: 700; color: #ffe9b0; }
+  #mission .lbl { font-size: 10px; letter-spacing: 2px; color: #ffb35c; text-transform: uppercase; }
+  #fuelbar { height: 8px; background: rgba(255,255,255,.18); border-radius: 4px; margin-top: 6px; overflow: hidden; }
+  #fuelfill { height: 100%; width: 100%; background: linear-gradient(90deg, #ffb35c, #ffd76a); border-radius: 4px; }
+  #throttle { position: absolute; left: 12px; bottom: 12px; width: 190px; }
+  #thrbar { height: 10px; background: rgba(255,255,255,.18); border-radius: 5px; overflow: hidden; margin-top: 4px; }
+  #thrfill { height: 100%; width: 0%; background: linear-gradient(90deg, #ff7a3c, #ffd76a); }
+  #minimap { position: absolute; right: 12px; bottom: 12px; border-radius: 10px; border: 1px solid rgba(255,190,90,.6);
+    background: rgba(10, 8, 30, .72); box-shadow: 0 2px 14px rgba(0,0,0,.45); }
+  #banner { position: absolute; top: 18%; left: 50%; transform: translateX(-50%); text-align: center; width: 90%; }
+  #banner h1 { margin: 0; font-size: 44px; letter-spacing: 3px; color: #ffe9b0; text-shadow: 0 2px 18px rgba(255,120,40,.8); }
+  #banner p { margin: 6px 0; font-size: 16px; color: #fff; }
+  #banner .sub { font-size: 13px; color: #ffd9a0; }
+  #menu, #endscreen { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(12, 6, 28, .45); pointer-events: auto; }
+  .card { background: rgba(16, 10, 38, .88); border: 1px solid rgba(255, 190, 90, .6); border-radius: 16px;
+    padding: 28px 34px; max-width: 520px; text-align: center; box-shadow: 0 10px 60px rgba(0,0,0,.6); }
+  .card h1 { margin: 0 0 4px; font-size: 40px; color: #ffe9b0; letter-spacing: 2px; }
+  .card h2 { margin: 0 0 10px; font-size: 26px; color: #ffe9b0; }
+  .card p { margin: 8px 0; font-size: 15px; line-height: 1.5; color: #f3e9d2; }
+  .card .keys { font-size: 13px; color: #ffd9a0; line-height: 1.8; }
+  .card button { pointer-events: auto; cursor: pointer; margin-top: 14px; font-size: 18px; font-weight: 700;
+    color: #2a1500; background: linear-gradient(180deg, #ffd76a, #ff9a3c); border: none; border-radius: 10px;
+    padding: 12px 30px; box-shadow: 0 4px 18px rgba(255,140,40,.5); }
+  .card button:hover { filter: brightness(1.08); }
+  #toast { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); font-size: 20px; font-weight: 700;
+    color: #ffe9b0; text-shadow: 0 2px 10px rgba(255,120,40,.9); white-space: nowrap; }
+  #damage { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); font-size: 13px; color: #ffb0a0;
+    letter-spacing: 1px; }
+  #vignette { position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 55%, rgba(20, 5, 30, .45) 100%); }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.min.js" } }
+</script>
+</head>
+<body>
+<canvas id="scene" aria-label="Senja Run: fly a courier prop plane through golden rings over a coastal city at golden hour, then land on the lit runway"></canvas>
+<div id="vignette"></div>
+<div id="hud">
+  <div id="flight-data" class="panel">
+    <div class="row"><span><span class="lbl">Speed</span><br><span class="big" id="hud-speed">0</span> <span>kt</span></span>
+    <span style="text-align:right"><span class="lbl">Altitude</span><br><span class="big" id="hud-alt">0</span> <span>ft</span></span></div>
+    <div class="row" style="margin-top:6px"><span><span class="lbl">Heading</span><br><span class="big" id="hud-hdg">000°</span></span>
+    <span style="text-align:right"><span class="lbl">Vertical</span><br><span class="big" id="hud-vs">0</span> <span>fpm</span></span></div>
+  </div>
+  <div id="mission" class="panel">
+    <div class="lbl">Mission — Golden Hour Courier</div>
+    <div class="big" id="hud-rings">Rings 0 / 8</div>
+    <div style="font-size:13px">Time <span id="hud-time">0:00</span> &nbsp; Score <span id="hud-score">0</span></div>
+    <div id="fuelbar"><div id="fuelfill"></div></div>
+    <div style="font-size:11px; margin-top:3px">FUEL <span id="hud-fuel">100%</span></div>
+  </div>
+  <div id="damage"></div>
+  <div id="toast"></div>
+  <div id="throttle" class="panel"><span class="lbl">Throttle</span> <span id="hud-thr">0%</span>
+    <div id="thrbar"><div id="thrfill"></div></div>
+    <div style="font-size:11px; margin-top:4px">Flaps <span id="hud-flaps">UP</span> &nbsp; Gear <span id="hud-gear">DOWN</span> &nbsp; Cam <span id="hud-cam">CHASE</span></div>
+  </div>
+  <canvas id="minimap" width="220" height="140"></canvas>
+  <div id="banner"></div>
+  <div id="menu" style="display:none"></div>
+  <div id="endscreen" style="display:none"></div>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
